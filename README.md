@@ -2,6 +2,8 @@
 
 ![Whiteboard Tool screenshot](docs/screenshot.png)
 
+Live link: https://noriiko1.github.io/Customizable-Whiteboard/
+
 # Description:
 This is a lightweight whiteboard you can use in the browser to sketch stuff.
 
