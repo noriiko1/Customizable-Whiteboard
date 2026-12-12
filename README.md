@@ -1,5 +1,7 @@
 # Interactive Whiteboard for Browser
 
+![Whiteboard Tool screenshot](docs/screenshot.png)
+
 # Description:
 This is a lightweight whiteboard you can use in the browser to sketch stuff.
 
