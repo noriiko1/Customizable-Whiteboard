@@ -816,7 +816,7 @@ export default function Whiteboard() {
             onClick={() => setShowSettings(true)}
             title="Settings"
           >
-            <img src="/setting-5-svgrepo-com.svg" alt="Settings" />
+            <img src={`${import.meta.env.BASE_URL}setting-5-svgrepo-com.svg`} alt="Settings" />
           </button>
 
           <label className="size-label">
