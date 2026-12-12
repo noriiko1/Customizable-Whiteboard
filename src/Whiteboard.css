@@ -14,6 +14,7 @@
   background: #1e1e1e;
   border-bottom: 1px solid #000000;
   flex-wrap: wrap;
+  zoom: 0.75;
 }
 
 .toolbar-left {
