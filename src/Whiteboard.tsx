@@ -590,7 +590,7 @@ export default function Whiteboard() {
         stroke.end = lineEnd(stroke.start, point);
       } else if (stroke.kind === "square" || stroke.kind === "circle") {
         stroke.end = squareEnd(stroke.start, point);
-      } else {
+      } else if (stroke.kind === "freehand") {
         stroke.points.push(point);
       }
     } else if (action === "lasso-select") {
