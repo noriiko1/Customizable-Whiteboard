@@ -33,8 +33,17 @@ type FillStroke = {
   color: string;
 };
 
+type ImageStroke = {
+  kind: "image";
+  image: HTMLImageElement;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 type DrawableStroke = FreehandStroke | ShapeStroke;
-type Stroke = DrawableStroke | FillStroke;
+type Stroke = DrawableStroke | FillStroke | ImageStroke;
 
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 
@@ -103,7 +112,7 @@ function lineEnd(start: Point, point: Point): Point {
 }
 
 function strokeBounds(stroke: Stroke): Bounds {
-  if (stroke.kind === "fill") {
+  if (stroke.kind === "fill" || stroke.kind === "image") {
     return { minX: stroke.x, minY: stroke.y, maxX: stroke.x + stroke.width, maxY: stroke.y + stroke.height };
   }
   const points = stroke.kind === "freehand" ? stroke.points : [stroke.start, stroke.end];
@@ -160,7 +169,7 @@ function translateStroke(stroke: Stroke, dx: number, dy: number): Stroke {
   if (stroke.kind === "freehand") {
     return { ...stroke, points: stroke.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
   }
-  if (stroke.kind === "fill") {
+  if (stroke.kind === "fill" || stroke.kind === "image") {
     return { ...stroke, x: stroke.x + dx, y: stroke.y + dy };
   }
   return {
@@ -184,6 +193,7 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } {
 
 export default function Whiteboard() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const inkCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<Stroke[]>([]);
   const currentStrokeRef = useRef<DrawableStroke | null>(null);
@@ -287,6 +297,11 @@ export default function Whiteboard() {
     for (const stroke of allStrokes) {
       if (stroke.kind === "fill") {
         inkCtx.drawImage(stroke.canvas, stroke.x, stroke.y, stroke.width, stroke.height);
+        continue;
+      }
+
+      if (stroke.kind === "image") {
+        inkCtx.drawImage(stroke.image, stroke.x, stroke.y, stroke.width, stroke.height);
         continue;
       }
 
@@ -737,6 +752,43 @@ export default function Whiteboard() {
     endAction();
   };
 
+  const handleInsertImageClick = () => {
+    imageInputRef.current?.click();
+  };
+
+  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const { width: cw, height: ch } = canvasSizeRef.current;
+        const maxWidth = cw * 0.8;
+        const maxHeight = ch * 0.8;
+        const scale = Math.min(1, maxWidth / img.naturalWidth, maxHeight / img.naturalHeight);
+        const width = img.naturalWidth * scale;
+        const height = img.naturalHeight * scale;
+
+        const stroke: ImageStroke = {
+          kind: "image",
+          image: img,
+          x: (cw - width) / 2,
+          y: (ch - height) / 2,
+          width,
+          height,
+        };
+        strokesRef.current.push(stroke);
+        setCanUndo(true);
+        redraw();
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleUndo = () => {
     strokesRef.current.pop();
     setCanUndo(strokesRef.current.length > 0);
@@ -828,6 +880,16 @@ export default function Whiteboard() {
           >
             🪣
           </button>
+          <button className="tool" onClick={handleInsertImageClick} title="Insert image">
+            🖼️
+          </button>
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleImageFileChange}
+            style={{ display: "none" }}
+          />
         </div>
 
         <div className="toolbar-group">

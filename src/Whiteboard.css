@@ -13,7 +13,8 @@
   padding: 20px 24px;
   background: #1e1e1e;
   border-bottom: 1px solid #000000;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
 }
 
 .toolbar-left {
@@ -64,7 +65,7 @@
   display: flex;
   align-items: center;
   gap: 20px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .toolbar-right {
