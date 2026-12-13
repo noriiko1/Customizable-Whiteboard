@@ -809,12 +809,25 @@ export default function Whiteboard() {
 
   return (
     <div className="whiteboard-app">
+      <div className="mode-hint-pill">
+        {inputMode === "mouse"
+          ? tool === "fill"
+            ? "Mouse mode · click an enclosed area to fill it"
+            : "Mouse mode · click and drag to draw"
+          : tool === "lasso"
+            ? "WASD to move · hold Enter to loop, then hold Enter inside the selection to drag"
+            : tool === "fill"
+              ? "WASD to move · press Enter to fill"
+              : "WASD to move · hold Enter to draw"}
+      </div>
+
       <div className="toolbar">
         <div className="toolbar-cluster">
           <button
             className="settings-button"
             onClick={() => setShowSettings(true)}
             title="Settings"
+            aria-label="Settings"
           >
             <img src={`${import.meta.env.BASE_URL}setting-5-svgrepo-com.svg`} alt="Settings" />
           </button>
@@ -830,62 +843,69 @@ export default function Whiteboard() {
 
         <div className="toolbar-divider" />
 
-        <div className="toolbar-title">Whiteboard Tool</div>
-
-        <div className="toolbar-divider" />
-
         <div className="toolbar-cluster">
-        <div className="toolbar-group">
           <button
-            className={tool === "draw" ? "tool active" : "tool"}
+            className={tool === "draw" ? "tool icon-btn active" : "tool icon-btn"}
             onClick={() => setTool("draw")}
             title="Pen"
+            aria-label="Pen"
           >
             ✏️
           </button>
           <button
-            className={tool === "erase" ? "tool active" : "tool"}
+            className={tool === "erase" ? "tool icon-btn active" : "tool icon-btn"}
             onClick={() => setTool("erase")}
             title="Eraser"
+            aria-label="Eraser"
           >
             🧽
           </button>
           <button
-            className={tool === "line" ? "tool active" : "tool"}
+            className={tool === "line" ? "tool icon-btn active" : "tool icon-btn"}
             onClick={() => setTool("line")}
             title="Line"
+            aria-label="Line"
           >
             📏
           </button>
           <button
-            className={tool === "square" ? "tool active" : "tool"}
+            className={tool === "square" ? "tool icon-btn active" : "tool icon-btn"}
             onClick={() => setTool("square")}
-            title="Square"
+            title="Rectangle"
+            aria-label="Rectangle"
           >
             ▭
           </button>
           <button
-            className={tool === "circle" ? "tool active" : "tool"}
+            className={tool === "circle" ? "tool icon-btn active" : "tool icon-btn"}
             onClick={() => setTool("circle")}
             title="Circle"
+            aria-label="Circle"
           >
             ◯
           </button>
           <button
-            className={tool === "lasso" ? "tool active" : "tool"}
+            className={tool === "lasso" ? "tool icon-btn active" : "tool icon-btn"}
             onClick={() => setTool("lasso")}
             title="Lasso"
+            aria-label="Lasso"
           >
             ➰
           </button>
           <button
-            className={tool === "fill" ? "tool active" : "tool"}
+            className={tool === "fill" ? "tool icon-btn active" : "tool icon-btn"}
             onClick={() => setTool("fill")}
             title="Fill"
+            aria-label="Fill"
           >
             🪣
           </button>
-          <button className="tool" onClick={handleInsertImageClick} title="Insert image">
+          <button
+            className="tool icon-btn"
+            onClick={handleInsertImageClick}
+            title="Insert image"
+            aria-label="Insert image"
+          >
             🖼️
           </button>
           <input
@@ -896,12 +916,10 @@ export default function Whiteboard() {
             style={{ display: "none" }}
           />
         </div>
-        </div>
 
         <div className="toolbar-divider" />
 
         <div className="toolbar-cluster">
-        <div className="toolbar-group">
           {palette.map((c, i) => (
             <button
               key={i}
@@ -912,11 +930,14 @@ export default function Whiteboard() {
                 if (tool === "erase") setTool("draw");
               }}
               title={c}
+              aria-label={`Color ${c}`}
             />
           ))}
         </div>
 
-        <div className="toolbar-group">
+        <div className="toolbar-divider" />
+
+        <div className="toolbar-cluster">
           <label className="size-label">
             Size
             <input
@@ -929,45 +950,47 @@ export default function Whiteboard() {
           </label>
         </div>
 
-        <div className="toolbar-group">
-          <button className="tool" onClick={handleUndo} disabled={!canUndo}>
+        <div className="toolbar-divider" />
+
+        <div className="toolbar-cluster">
+          <button className="tool" onClick={handleUndo} disabled={!canUndo} title="Undo" aria-label="Undo">
             Undo
           </button>
-          <button className="tool" onClick={handleClear}>
+          <button className="tool" onClick={handleClear} title="Clear" aria-label="Clear">
             Clear
           </button>
         </div>
 
-        <div className="toolbar-group">
+        <div className="toolbar-divider" />
+
+        <div className="toolbar-cluster">
           <button
-            className={inputMode === "keyboard" ? "tool active" : "tool"}
+            className={inputMode === "keyboard" ? "tool icon-btn active" : "tool icon-btn"}
             onClick={() => setInputMode("keyboard")}
             title="Keyboard control (WASD + Enter)"
+            aria-label="Keyboard control"
           >
             ⌨️
           </button>
           <button
-            className={inputMode === "mouse" ? "tool active" : "tool"}
+            className={inputMode === "mouse" ? "tool icon-btn active" : "tool icon-btn"}
             onClick={() => setInputMode("mouse")}
             title="Mouse / freehand control"
+            aria-label="Mouse control"
           >
             🖱️
           </button>
         </div>
 
-          <div className="hint">
-            {inputMode === "mouse"
-              ? tool === "fill"
-                ? "Mouse mode · click an enclosed area to fill it"
-                : "Mouse mode · click and drag to draw"
-              : tool === "lasso"
-                ? "WASD to move · hold Enter to loop, then hold Enter inside the selection to drag"
-                : tool === "fill"
-                  ? "WASD to move · press Enter to fill"
-                  : "WASD to move · hold Enter to draw"}
-          </div>
+        <div className="toolbar-divider" />
 
-          <button className="tool palettes-button" onClick={() => setShowPalettes(true)}>
+        <div className="toolbar-cluster">
+          <button
+            className="tool palettes-button"
+            onClick={() => setShowPalettes(true)}
+            title="Palettes"
+            aria-label="Palettes"
+          >
             Palettes
           </button>
         </div>

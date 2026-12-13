@@ -7,23 +7,38 @@
 }
 
 .toolbar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   gap: 12px;
-  row-gap: 12px;
-  padding: 12px 24px;
+  padding: 8px 12px;
   background: #1e1e1e;
-  border-bottom: 1px solid #000000;
-  flex-wrap: wrap;
-  zoom: 0.75;
+  border: 1px solid #3a3a3a;
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  z-index: 1000;
+  flex-wrap: nowrap;
+  max-width: calc(100vw - 32px);
 }
 
-.toolbar-title {
-  flex: 0 0 auto;
-  font-size: clamp(14px, 2.2vw, 20px);
-  font-weight: 600;
-  color: #f1f3f5;
-  white-space: nowrap;
+.mode-hint-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  background: #1e1e1e;
+  border: 1px solid #3a3a3a;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  color: #adb5bd;
+  text-align: center;
+  white-space: normal;
+  max-width: calc(100vw - 32px);
+  z-index: 999;
 }
 
 .toolbar-divider {
@@ -38,6 +53,7 @@
   align-items: center;
   gap: 12px;
   flex: 0 0 auto;
+  flex-shrink: 0;
   flex-wrap: nowrap;
 }
 
@@ -71,22 +87,6 @@
   text-align: center;
 }
 
-.hint {
-  margin-left: auto;
-  max-width: 240px;
-  flex-shrink: 1;
-  white-space: normal;
-  text-align: right;
-  font-size: 9.75px;
-  color: #adb5bd;
-}
-
-.toolbar-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .tool {
   border: 1px solid #3a3a3a;
   background: #2b2b2b;
@@ -96,10 +96,21 @@
   cursor: pointer;
   line-height: 1;
   color: #e9ecef;
+  flex-shrink: 0;
 }
 
 .tool:hover {
   background: #3a3a3a;
+}
+
+.icon-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
 }
 
 .tool.active {
