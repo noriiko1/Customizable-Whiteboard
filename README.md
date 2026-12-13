@@ -7,10 +7,28 @@ Live link: https://noriiko1.github.io/Customizable-Whiteboard/
 # Description:
 This is a lightweight whiteboard you can use in the browser to sketch stuff.
 
-# How to use:
-Mouse and Click: Hold down the left click and drag the mouse.
+# Tech stack:
+React, TypeScript, Vite
 
-Keyboard: Navigate using WASD keys and press down Enter to draw
+# Setup:
+```
+npm install
+npm run dev
+```
+
+Build for production:
+```
+npm run build
+```
+
+# How to use:
+Mouse and Click: Click and drag to draw. Mouse mode is on by default; switch to it anytime with the mouse-mode button in the toolbar.
+
+Keyboard: Switch to keyboard mode with the keyboard-mode button, then use WASD to move the cursor and hold Enter to draw.
+
+With the Fill tool selected: click (or press Enter in keyboard mode) inside an enclosed area to fill it, instead of dragging.
+
+With the Lasso tool selected: drag (or hold Enter in keyboard mode) to loop a selection around strokes, then drag/hold Enter again inside the selection to move it.
 
 # Extra Features:
 - Line Tool: Makes straight lines
@@ -19,6 +37,9 @@ Keyboard: Navigate using WASD keys and press down Enter to draw
 - Lasso Tool: Lets you circle a drawing and move it around the whiteboard
 - Erase Tool: Lets you erase drawings
 - Fill Tool: Lets you fill in closed shapes
+- Image Tool: Lets you insert an image onto the whiteboard
+- Palettes: Lets you swap in preset color palettes
+- Settings: Lets you edit the color palette and background color, and choose the whiteboard pattern (blank or grid)
 
 ## Additional Options:
 - You can change the color and size of what you want to draw.
