@@ -810,10 +810,6 @@ export default function Whiteboard() {
   return (
     <div className="whiteboard-app">
       <div className="toolbar">
-        <div className="toolbar-title">Whiteboard Tool</div>
-
-        <div className="toolbar-divider" />
-
         <div className="toolbar-cluster">
           <button
             className="settings-button"
@@ -831,6 +827,10 @@ export default function Whiteboard() {
             </select>
           </label>
         </div>
+
+        <div className="toolbar-divider" />
+
+        <div className="toolbar-title">Whiteboard Tool</div>
 
         <div className="toolbar-divider" />
 
@@ -955,22 +955,22 @@ export default function Whiteboard() {
           </button>
         </div>
 
+          <div className="hint">
+            {inputMode === "mouse"
+              ? tool === "fill"
+                ? "Mouse mode · click an enclosed area to fill it"
+                : "Mouse mode · click and drag to draw"
+              : tool === "lasso"
+                ? "WASD to move · hold Enter to loop, then hold Enter inside the selection to drag"
+                : tool === "fill"
+                  ? "WASD to move · press Enter to fill"
+                  : "WASD to move · hold Enter to draw"}
+          </div>
+
           <button className="tool palettes-button" onClick={() => setShowPalettes(true)}>
             Palettes
           </button>
         </div>
-      </div>
-
-      <div className="toolbar-hint">
-        {inputMode === "mouse"
-          ? tool === "fill"
-            ? "Mouse mode · click an enclosed area to fill it"
-            : "Mouse mode · click and drag to draw"
-          : tool === "lasso"
-            ? "WASD to move · hold Enter to loop, then hold Enter inside the selection to drag"
-            : tool === "fill"
-              ? "WASD to move · press Enter to fill"
-              : "WASD to move · hold Enter to draw"}
       </div>
 
       <div className={`canvas-container ${inputMode === "mouse" ? "mouse-mode" : ""}`}>

@@ -15,6 +15,7 @@
   background: #1e1e1e;
   border-bottom: 1px solid #000000;
   flex-wrap: wrap;
+  zoom: 0.75;
 }
 
 .toolbar-title {
@@ -70,6 +71,16 @@
   text-align: center;
 }
 
+.hint {
+  margin-left: auto;
+  max-width: 240px;
+  flex-shrink: 1;
+  white-space: normal;
+  text-align: right;
+  font-size: 9.75px;
+  color: #adb5bd;
+}
+
 .toolbar-group {
   display: flex;
   align-items: center;
@@ -120,15 +131,6 @@
   gap: 8px;
   font-size: 14px;
   color: #ced4da;
-}
-
-.toolbar-hint {
-  padding: 6px 24px;
-  background: #1e1e1e;
-  border-bottom: 1px solid #000000;
-  font-size: 11px;
-  color: #adb5bd;
-  white-space: normal;
 }
 
 .pattern-select {
