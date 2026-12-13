@@ -44,3 +44,7 @@ With the Lasso tool selected: drag (or hold Enter in keyboard mode) to loop a se
 ## Additional Options:
 - You can change the color and size of what you want to draw.
 - You can swap between a grid or blank pattern on the whiteboard.
+
+
+## Future Plans:
+- Working mobile version
