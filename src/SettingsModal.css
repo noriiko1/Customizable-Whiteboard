@@ -108,3 +108,23 @@
 .settings-reset:hover {
   background: #3a3a3a;
 }
+
+@media (max-width: 768px), (pointer: coarse) {
+  .settings-overlay {
+    align-items: flex-end;
+  }
+
+  .settings-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: 80dvh;
+    border-radius: 16px 16px 0 0;
+    padding: 16px 20px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .settings-input,
+  .settings-reset,
+  .settings-close {
+    min-height: 40px;
+  }
+}

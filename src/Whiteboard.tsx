@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import "./Whiteboard.css";
 import { SettingsModal, DEFAULT_PALETTE, DEFAULT_BACKGROUND } from "./SettingsModal";
 import { PalettesModal } from "./PalettesModal";
+import { DesktopToolbar } from "./DesktopToolbar";
+import { MobileToolbar } from "./MobileToolbar";
+import { useIsMobile } from "./useMediaQuery";
 
 type Point = { x: number; y: number };
 
-type Tool = "draw" | "erase" | "line" | "square" | "circle" | "lasso" | "fill";
+export type Tool = "draw" | "erase" | "line" | "square" | "circle" | "lasso" | "fill";
 
 type FreehandStroke = {
   kind: "freehand";
@@ -48,8 +51,8 @@ type Stroke = DrawableStroke | FillStroke | ImageStroke;
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 
 type Action = "idle" | "stroke" | "lasso-select" | "lasso-drag";
-type InputMode = "keyboard" | "mouse";
-type Pattern = "blank" | "grid";
+export type InputMode = "keyboard" | "mouse";
+export type Pattern = "blank" | "grid";
 
 const CURSOR_SPEED = 450; // px/sec
 const SELECTION_PADDING = 12;
@@ -179,6 +182,10 @@ function translateStroke(stroke: Stroke, dx: number, dy: number): Stroke {
   };
 }
 
+function getDpr(): number {
+  return Math.min(window.devicePixelRatio || 1, 2);
+}
+
 function hexToRgb(hex: string): { r: number; g: number; b: number } {
   let h = hex.replace("#", "");
   if (h.length === 3) {
@@ -201,6 +208,9 @@ export default function Whiteboard() {
   const canvasSizeRef = useRef({ width: 0, height: 0 });
   const cursorRef = useRef<Point>({ x: 0, y: 0 });
   const keysRef = useRef({ w: false, a: false, s: false, d: false });
+  const activePointerIdRef = useRef<number | null>(null);
+  const lastPointerTypeRef = useRef<string>("mouse");
+  const needsRedrawRef = useRef(true);
 
   const lassoPathRef = useRef<Point[]>([]);
   const selectedIndicesRef = useRef<number[]>([]);
@@ -218,6 +228,7 @@ export default function Whiteboard() {
   const [background, setBackground] = useState(loadStoredBackground);
   const [showSettings, setShowSettings] = useState(false);
   const [showPalettes, setShowPalettes] = useState(false);
+  const isMobile = useIsMobile();
 
   const toolRef = useRef(tool);
   const colorRef = useRef(color);
@@ -257,6 +268,14 @@ export default function Whiteboard() {
       // ignore storage failures (e.g. private browsing quota)
     }
   }, [background]);
+
+  useEffect(() => {
+    if (isMobile) setInputMode("mouse");
+  }, [isMobile]);
+
+  const requestRedraw = () => {
+    needsRedrawRef.current = true;
+  };
 
   const redraw = () => {
     const canvas = canvasRef.current;
@@ -379,26 +398,30 @@ export default function Whiteboard() {
       ctx.setLineDash([]);
     }
 
-    // draw the keyboard-controlled cursor on top
-    const cursor = cursorRef.current;
-    const cursorTool = toolRef.current;
+    // draw the keyboard-controlled cursor on top, except for touch/pen
+    // input while idle, where a lingering dot would be confusing
     const isActive = actionRef.current !== "idle";
-    ctx.beginPath();
-    ctx.arc(cursor.x, cursor.y, Math.max(sizeRef.current / 2, 3), 0, Math.PI * 2);
-    ctx.fillStyle = cursorTool === "erase" ? "#ffffff" : cursorTool === "lasso" ? "#1971c2" : colorRef.current;
-    ctx.globalAlpha = isActive ? 0.9 : 0.5;
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = "#495057";
-    ctx.globalAlpha = 1;
-    ctx.stroke();
+    const isTouchLike = lastPointerTypeRef.current === "touch" || lastPointerTypeRef.current === "pen";
+    if (!(isTouchLike && !isActive)) {
+      const cursor = cursorRef.current;
+      const cursorTool = toolRef.current;
+      ctx.beginPath();
+      ctx.arc(cursor.x, cursor.y, Math.max(sizeRef.current / 2, 3), 0, Math.PI * 2);
+      ctx.fillStyle = cursorTool === "erase" ? "#ffffff" : cursorTool === "lasso" ? "#1971c2" : colorRef.current;
+      ctx.globalAlpha = isActive ? 0.9 : 0.5;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "#495057";
+      ctx.globalAlpha = 1;
+      ctx.stroke();
+    }
   };
 
   const resizeCanvas = () => {
     const canvas = canvasRef.current;
     const container = canvas?.parentElement;
     if (!canvas || !container) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = getDpr();
     const rect = container.getBoundingClientRect();
     canvas.width = rect.width * dpr;
     canvas.height = rect.height * dpr;
@@ -424,7 +447,7 @@ export default function Whiteboard() {
         y: Math.min(cursorRef.current.y, rect.height),
       };
     }
-    redraw();
+    requestRedraw();
   };
 
   const performFill = () => {
@@ -434,7 +457,7 @@ export default function Whiteboard() {
     const width = canvas.width;
     const height = canvas.height;
     if (width === 0 || height === 0) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = getDpr();
 
     // composite background + committed ink (no cursor/selection overlays) so the
     // fill only ever samples/stops at what the user actually drew
@@ -534,7 +557,7 @@ export default function Whiteboard() {
 
     strokesRef.current.push(stroke);
     setCanUndo(true);
-    redraw();
+    requestRedraw();
   };
 
   const startAction = () => {
@@ -640,12 +663,29 @@ export default function Whiteboard() {
     // lasso-drag: positions are already committed live, nothing further to do
 
     actionRef.current = "idle";
-    redraw();
+    requestRedraw();
   };
 
   useEffect(() => {
     resizeCanvas();
-    window.addEventListener("resize", resizeCanvas);
+
+    const container = canvasRef.current?.parentElement;
+    let resizeObserver: ResizeObserver | null = null;
+    if (container) {
+      resizeObserver = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const { width, height } = entry.contentRect;
+        if (
+          Math.abs(width - canvasSizeRef.current.width) < 0.5 &&
+          Math.abs(height - canvasSizeRef.current.height) < 0.5
+        ) {
+          return;
+        }
+        resizeCanvas();
+      });
+      resizeObserver.observe(container);
+    }
 
     const isTypingTarget = (target: EventTarget | null) =>
       target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
@@ -696,7 +736,8 @@ export default function Whiteboard() {
       let dx = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
       let dy = (keys.s ? 1 : 0) - (keys.w ? 1 : 0);
 
-      if (inputModeRef.current === "keyboard" && (dx !== 0 || dy !== 0)) {
+      const keyboardHeld = inputModeRef.current === "keyboard" && (dx !== 0 || dy !== 0);
+      if (keyboardHeld) {
         const length = Math.hypot(dx, dy);
         dx /= length;
         dy /= length;
@@ -710,14 +751,17 @@ export default function Whiteboard() {
         applyCursorUpdate();
       }
 
-      redraw();
+      if (needsRedrawRef.current || keyboardHeld) {
+        needsRedrawRef.current = false;
+        redraw();
+      }
       frameId = requestAnimationFrame(tick);
     };
 
     frameId = requestAnimationFrame(tick);
 
     return () => {
-      window.removeEventListener("resize", resizeCanvas);
+      resizeObserver?.disconnect();
       window.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("keyup", handleKeyUp);
       window.removeEventListener("blur", handleBlur);
@@ -726,29 +770,43 @@ export default function Whiteboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const getPointerPoint = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
+  const pointFromClient = (clientX: number, clientY: number): Point => {
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    return { x: clientX - rect.left, y: clientY - rect.top };
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (inputModeRef.current !== "mouse") return;
+    if (e.isPrimary === false) return;
+    if (activePointerIdRef.current !== null) return;
+
+    activePointerIdRef.current = e.pointerId;
+    lastPointerTypeRef.current = e.pointerType;
     (e.target as Element).setPointerCapture(e.pointerId);
-    cursorRef.current = getPointerPoint(e);
+    cursorRef.current = pointFromClient(e.clientX, e.clientY);
     if (actionRef.current === "idle") startAction();
-    redraw();
+    requestRedraw();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (inputModeRef.current !== "mouse") return;
-    cursorRef.current = getPointerPoint(e);
-    if (actionRef.current !== "idle") applyCursorUpdate();
-    redraw();
+    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
+
+    lastPointerTypeRef.current = e.pointerType;
+    const events = e.nativeEvent.getCoalescedEvents?.() ?? [e.nativeEvent];
+    for (const ev of events) {
+      cursorRef.current = pointFromClient(ev.clientX, ev.clientY);
+      if (actionRef.current !== "idle") applyCursorUpdate();
+    }
+    requestRedraw();
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (inputModeRef.current !== "mouse") return;
+    if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
+
+    activePointerIdRef.current = null;
     endAction();
   };
 
@@ -782,7 +840,7 @@ export default function Whiteboard() {
         };
         strokesRef.current.push(stroke);
         setCanUndo(true);
-        redraw();
+        requestRedraw();
       };
       img.src = reader.result as string;
     };
@@ -794,7 +852,7 @@ export default function Whiteboard() {
     setCanUndo(strokesRef.current.length > 0);
     selectedIndicesRef.current = [];
     selectionBoundsRef.current = null;
-    redraw();
+    requestRedraw();
   };
 
   const handleClear = () => {
@@ -804,197 +862,72 @@ export default function Whiteboard() {
     selectionBoundsRef.current = null;
     lassoPathRef.current = [];
     actionRef.current = "idle";
-    redraw();
+    requestRedraw();
   };
 
   return (
     <div className="whiteboard-app">
-      <div className="mode-hint-pill">
-        {inputMode === "mouse"
-          ? tool === "fill"
-            ? "Mouse mode · click an enclosed area to fill it"
-            : "Mouse mode · click and drag to draw"
-          : tool === "lasso"
-            ? "WASD to move · hold Enter to loop, then hold Enter inside the selection to drag"
-            : tool === "fill"
-              ? "WASD to move · press Enter to fill"
-              : "WASD to move · hold Enter to draw"}
-      </div>
-
-      <div className="toolbar">
-        <div className="toolbar-cluster">
-          <button
-            className="settings-button"
-            onClick={() => setShowSettings(true)}
-            title="Settings"
-            aria-label="Settings"
-          >
-            <img src={`${import.meta.env.BASE_URL}setting-5-svgrepo-com.svg`} alt="Settings" />
-          </button>
-
-          <label className="size-label">
-            Pattern
-            <select className="pattern-select" value={pattern} onChange={(e) => setPattern(e.target.value as Pattern)}>
-              <option value="blank">Blank</option>
-              <option value="grid">Grid</option>
-            </select>
-          </label>
+      {!isMobile && (
+        <div className="mode-hint-pill">
+          {inputMode === "mouse"
+            ? tool === "fill"
+              ? "Mouse mode · click an enclosed area to fill it"
+              : "Mouse mode · click and drag to draw"
+            : tool === "lasso"
+              ? "WASD to move · hold Enter to loop, then hold Enter inside the selection to drag"
+              : tool === "fill"
+                ? "WASD to move · press Enter to fill"
+                : "WASD to move · hold Enter to draw"}
         </div>
+      )}
 
-        <div className="toolbar-divider" />
+      {isMobile ? (
+        <MobileToolbar
+          tool={tool}
+          setTool={setTool}
+          palette={palette}
+          color={color}
+          setColor={setColor}
+          size={size}
+          setSize={setSize}
+          canUndo={canUndo}
+          onUndo={handleUndo}
+          onClear={handleClear}
+          onInsertImageClick={handleInsertImageClick}
+          pattern={pattern}
+          setPattern={setPattern}
+          onOpenSettings={() => setShowSettings(true)}
+          onOpenPalettes={() => setShowPalettes(true)}
+        />
+      ) : (
+        <DesktopToolbar
+          pattern={pattern}
+          setPattern={setPattern}
+          tool={tool}
+          setTool={setTool}
+          palette={palette}
+          color={color}
+          setColor={setColor}
+          size={size}
+          setSize={setSize}
+          canUndo={canUndo}
+          onUndo={handleUndo}
+          onClear={handleClear}
+          inputMode={inputMode}
+          setInputMode={setInputMode}
+          onInsertImageClick={handleInsertImageClick}
+          onOpenSettings={() => setShowSettings(true)}
+          onOpenPalettes={() => setShowPalettes(true)}
+        />
+      )}
 
-        <div className="toolbar-cluster">
-          <button
-            className={tool === "draw" ? "tool icon-btn active" : "tool icon-btn"}
-            onClick={() => setTool("draw")}
-            title="Pen"
-            aria-label="Pen"
-          >
-            ✏️
-          </button>
-          <button
-            className={tool === "erase" ? "tool icon-btn active" : "tool icon-btn"}
-            onClick={() => setTool("erase")}
-            title="Eraser"
-            aria-label="Eraser"
-          >
-            🧽
-          </button>
-          <button
-            className={tool === "line" ? "tool icon-btn active" : "tool icon-btn"}
-            onClick={() => setTool("line")}
-            title="Line"
-            aria-label="Line"
-          >
-            📏
-          </button>
-          <button
-            className={tool === "square" ? "tool icon-btn active" : "tool icon-btn"}
-            onClick={() => setTool("square")}
-            title="Rectangle"
-            aria-label="Rectangle"
-          >
-            ▭
-          </button>
-          <button
-            className={tool === "circle" ? "tool icon-btn active" : "tool icon-btn"}
-            onClick={() => setTool("circle")}
-            title="Circle"
-            aria-label="Circle"
-          >
-            ◯
-          </button>
-          <button
-            className={tool === "lasso" ? "tool icon-btn active" : "tool icon-btn"}
-            onClick={() => setTool("lasso")}
-            title="Lasso"
-            aria-label="Lasso"
-          >
-            ➰
-          </button>
-          <button
-            className={tool === "fill" ? "tool icon-btn active" : "tool icon-btn"}
-            onClick={() => setTool("fill")}
-            title="Fill"
-            aria-label="Fill"
-          >
-            🪣
-          </button>
-          <button
-            className="tool icon-btn"
-            onClick={handleInsertImageClick}
-            title="Insert image"
-            aria-label="Insert image"
-          >
-            🖼️
-          </button>
-          <input
-            ref={imageInputRef}
-            type="file"
-            accept="image/*"
-            onChange={handleImageFileChange}
-            style={{ display: "none" }}
-          />
-        </div>
-
-        <div className="toolbar-divider" />
-
-        <div className="toolbar-cluster">
-          {palette.map((c, i) => (
-            <button
-              key={i}
-              className={color === c && tool !== "erase" ? "swatch active" : "swatch"}
-              style={{ background: c }}
-              onClick={() => {
-                setColor(c);
-                if (tool === "erase") setTool("draw");
-              }}
-              title={c}
-              aria-label={`Color ${c}`}
-            />
-          ))}
-        </div>
-
-        <div className="toolbar-divider" />
-
-        <div className="toolbar-cluster">
-          <label className="size-label">
-            Size
-            <input
-              type="range"
-              min={1}
-              max={24}
-              value={size}
-              onChange={(e) => setSize(Number(e.target.value))}
-            />
-          </label>
-        </div>
-
-        <div className="toolbar-divider" />
-
-        <div className="toolbar-cluster">
-          <button className="tool" onClick={handleUndo} disabled={!canUndo} title="Undo" aria-label="Undo">
-            Undo
-          </button>
-          <button className="tool" onClick={handleClear} title="Clear" aria-label="Clear">
-            Clear
-          </button>
-        </div>
-
-        <div className="toolbar-divider" />
-
-        <div className="toolbar-cluster">
-          <button
-            className={inputMode === "keyboard" ? "tool icon-btn active" : "tool icon-btn"}
-            onClick={() => setInputMode("keyboard")}
-            title="Keyboard control (WASD + Enter)"
-            aria-label="Keyboard control"
-          >
-            ⌨️
-          </button>
-          <button
-            className={inputMode === "mouse" ? "tool icon-btn active" : "tool icon-btn"}
-            onClick={() => setInputMode("mouse")}
-            title="Mouse / freehand control"
-            aria-label="Mouse control"
-          >
-            🖱️
-          </button>
-        </div>
-
-        <div className="toolbar-divider" />
-
-        <div className="toolbar-cluster">
-          <button
-            className="tool palettes-button"
-            onClick={() => setShowPalettes(true)}
-            title="Palettes"
-            aria-label="Palettes"
-          >
-            Palettes
-          </button>
-        </div>
-      </div>
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleImageFileChange}
+        style={{ display: "none" }}
+      />
 
       <div className={`canvas-container ${inputMode === "mouse" ? "mouse-mode" : ""}`}>
         <canvas
@@ -1002,7 +935,6 @@ export default function Whiteboard() {
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerUp}
           onPointerCancel={handlePointerUp}
         />
       </div>
